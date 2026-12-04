@@ -24,8 +24,7 @@ const headParserArgs = {
         c: ['bytes'],
         n: ['lines'],
     },
-}
-
+};
 
 // count newlines in the first `limit` bytes of a file
 function scanFile(file, workDir, limit = Infinity) {
@@ -50,18 +49,14 @@ function scanFile(file, workDir, limit = Infinity) {
     }
 }
 
-function getTotalLines(file, workDir) {
-    const s = scanFile(file, workDir);
+function getTotalLines(file) {
+    const s = scanFile(file, getWorkDir());
     if (!s) return null;
-    return s.newlines + (s.size > 0 && s.lastByte !== 10 ? 1 : 0); // unterminated last line counts
+    return s.newlines + 1; //(s.size > 0 && s.lastByte !== 10 ? 1 : 0); // unterminated last line counts
 }
 
-function checkAndWarn(input, results) {
-    if (input) {
-        results[results.length - 1].warn = "Warn: ignoring stdin";
-        return true;
-    }
-    return false;
+function checkAndWarn(input, latest) {
+    if (input) latest.warn = "Warn: ignoring stdin";
 }
 
 // Normalizes args such as -1 into -n 1 (head and tail)
@@ -76,6 +71,7 @@ function normalizeArgs(args) {
 
 function getSourceRecords(stage, results) {
     const [cmd, ...args] = stage;
+    const latest = results[results.length - 1];
     let input = null;
     if (results.length !== 1) {
         input = results[results.length - 2]; // get input from previous stage
@@ -83,24 +79,23 @@ function getSourceRecords(stage, results) {
     switch (cmd) {
         case 'ls':
         case 'echo':
-            checkAndWarn(input, results);
-            traceLinesInOrder(cmd, results);
+            if (input) latest.warn = "Warn: ignoring stdin";
+            traceLinesInOrder(cmd, latest);
             break;
         case 'head':
-            traceHead(args, results, input);
+            traceHead(args, latest, input);
             break;
         case 'tail':
-            traceTail(args, results, input);
+            traceTail(args, latest, input);
             break;
         default:
-            dummyRecords(results);
+            dummyRecords(latest);
             break;
     }
 }
 
 // TODO remove after everything is done
-function dummyRecords(results) {
-    const latest = results[results.length - 1];
+function dummyRecords(latest) {
     let filenames = [];
     let lineNums = [];
     let lineNum = 1;
@@ -113,8 +108,7 @@ function dummyRecords(results) {
     latest.lineNums = lineNums;
 }
 
-function traceLinesInOrder(cmd, results) {
-    const latest = results[results.length - 1];
+function traceLinesInOrder(cmd, latest) {
     let filenames = [];
     let lineNums = [];
     let lineNum = 1;
@@ -127,20 +121,19 @@ function traceLinesInOrder(cmd, results) {
     latest.lineNums = lineNums;
 }
 
-function traceHeadStdIn(results, input) {
-    const latest = results[results.length - 1]
+function traceHeadStdIn(latest, input) {
     const lines = latest.out.split('\n');
     latest.lineNums = input.lineNums.slice(0, lines.length);
     latest.filenames = input.filenames.slice(0, lines.length);
 }
 
-function traceHead(args, results, input) {
+function traceHead(args, latest, input) {
     const parsedArgs = yargsParser(normalizeArgs(args), headParserArgs);
     const inputs = parsedArgs._;
 
     if (inputs.length === 0) {
         if (input) {
-            traceHeadStdIn(results, input);
+            traceHeadStdIn(latest, input);
         } else {
             throw new Error("Unsupported, empty input from stdin");
         }
@@ -148,10 +141,10 @@ function traceHead(args, results, input) {
     }
     if (inputs.length === 1) {
         if (inputs[0] !== '-') {
-            checkAndWarn(input, results);
-            traceLinesInOrder(inputs[0], results);
+            if (input) latest.warn = "Warn: ignoring stdin";
+            traceLinesInOrder(inputs[0], latest);
         } else {
-            traceHeadStdIn(results, input);
+            traceHeadStdIn(latest, input);
         }
         return;
     }
@@ -164,13 +157,11 @@ function traceHead(args, results, input) {
     let filenames = [];
     let ignoredStdIn = true;
 
-    const latest = results[results.length - 1]
     const lines = latest.out.split('\n');
-
     for (let i = 0; i < inputs.length; i++) {
         if (quietMode) {
             latest.warn = 'Dummy results used'; // TODO
-            dummyRecords(results);
+            dummyRecords(latest);
             return;
         } else {
             const stdIn = inputs[i] === '-';
@@ -207,26 +198,107 @@ function traceHead(args, results, input) {
     if (ignoredStdIn && input) latest.warn = 'Warn: ignoring stdin';
 }
 
-function traceTail(args, results, input) {
-
-    // if (results == )
-    traceFromBack(args, results);
+function traceTailStdIn(latest, input) {
+    const lines = latest.out.split('\n');
+    const start = input.lineNums.length - lines.length;
+    latest.lineNums = input.lineNums.slice(start);
+    latest.filenames = input.filenames.slice(start);
 }
 
-function traceFromBack(args, results) {
-    const latest = results[results.length - 1];
+function traceTail(args, latest, input) {
+    const parsedArgs = yargsParser(normalizeArgs(args), headParserArgs); // coincidentally head and allowed tail args are identical
+    const inputs = parsedArgs._;
+
+    if (inputs.length === 0) {
+        if (input) {
+            traceTailStdIn(latest, input);
+        } else {
+            throw new Error("Unsupported, empty input from stdin");
+        }
+        return;
+    }
+
+    if (inputs.length === 1) {
+        if (inputs[0] !== '-') {
+            checkAndWarn(input, latest);
+            traceFromBack(inputs[0], latest);
+        } else {
+            traceTailStdIn(latest, input);
+        }
+        return;
+    }
+
+    let quietMode = parsedArgs.q;
+    let currentInputLine = 0;
+    let currentTailLine = 1;
+    let lineNums = [];
+    let filenames = [];
+    let ignoredStdIn = true;
+
+    let currentFileLines = [];
+    let currentFileNames = [];
+
+    const lines = latest.out.split('\n');
+    for (let i = 0; i < inputs.length; i++) {
+        if (quietMode) {
+            latest.warn = 'Dummy results used'; // TODO
+            dummyRecords(latest);
+            return;
+        } else {
+            const stdIn = inputs[i] === '-';
+            if (stdIn) ignoredStdIn = false;
+            const banner = stdIn ? '==> standard input <==' : '==> ' + inputs[i] + ' <==';
+            const nextBanner = i+1 === inputs.length ? null : inputs[i+1] === '-' ? '==> standard input <==' : '==> ' + inputs[i+1] + ' <==';
+
+            while (currentInputLine < lines.length) {
+                if (lines[currentInputLine] === banner) {
+                    lineNums.push([currentTailLine++, banner]);
+                    filenames.push('tail');
+                    currentFileLines = [];
+                    currentFileNames = [];
+                } else if (lines[currentInputLine] === nextBanner) {
+                    // when running e.g. (tail app.log app2.log) and app.log contains ==> app2.log <== ,
+                    // it will get incorrectly flagged, that is a work in progress if it's even possible to detect
+                    break;
+                } else {
+                    currentFileLines.push(lines[currentInputLine]);
+                    if (!stdIn) {
+                        currentFileNames.push(inputs[i]);
+                    }
+                }
+                currentInputLine++;
+            }
+
+            const fileLength = currentFileLines.length;
+            if (stdIn) {
+                const start = input.lineNums.length - fileLength;
+
+                lineNums.push(...input.lineNums.slice(start));
+                filenames.push(...input.filenames.slice(start));
+            } else {
+                const totalLines = getTotalLines(inputs[i]);
+                let lineNum = 1 - fileLength;
+                for (const line of currentFileLines) {
+                    lineNums.push([totalLines+lineNum++, line]);
+                    filenames.push(inputs[i]);
+                }
+            }
+        }
+    };
+    latest.lineNums = lineNums;
+    latest.filenames = filenames;
+    if (ignoredStdIn && input) latest.warn = 'Warn: ignoring stdin';
+}
+
+function traceFromBack(file, latest) {
     let filenames = [];
     let lineNums = [];
-    const parsedArgs = yargsParser(args, parserArgs);
-    const f = parsedArgs._[0];
-    const totalLines = getTotalLines(f, getWorkDir());
+    const totalLines = getTotalLines(file);
     const lines = latest.out.split('\n');
-    if (lines[lines.length - 1] === '') lines.pop();
-
     let lineNum = 1 - lines.length;
 
     for (const line of lines) {
-        filenames.push(f);
+        filenames.push(file);
         lineNums.push([totalLines+lineNum++, line]);
     }
     latest.lineNums = lineNums;

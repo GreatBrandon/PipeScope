@@ -74,3 +74,20 @@ describe('Test head tracing', () => {
     ];
     testPipelines(pipelines);
 });
+
+describe('Test tail tracing', () => {
+    const pipelines = [
+        'ls -l | tail -n 2',
+        'ls -l | tail -n -2',
+        'ls -l | tail -c -30 app.log',
+        'ls -l | tail -c -30 app.log - app2.log',
+        'tail',
+        'tail app.log',
+        'tail -2 app.log',
+        'tail -2 app.log | tail app.log - app2.log',
+        'tail -2 app.log | tail app.log app2.log',
+        'tail -c -30 app.log app2.log',
+        'tail -q app.log app2.log' // produces dummy output for now
+    ];
+    testPipelines(pipelines);
+});
