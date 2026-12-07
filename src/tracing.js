@@ -130,6 +130,12 @@ function traceHeadStdIn(latest, input) {
 function traceHead(args, latest, input) {
     const parsedArgs = yargsParser(normalizeArgs(args), headParserArgs);
     const inputs = parsedArgs._;
+    
+    if (parsedArgs.version || parsedArgs.help) {
+        if (input) latest.warn = "Warn: ignoring stdin";
+        traceLinesInOrder('head', latest);
+        return;
+    }
 
     if (inputs.length === 0) {
         if (input) {
@@ -208,6 +214,12 @@ function traceTailStdIn(latest, input) {
 function traceTail(args, latest, input) {
     const parsedArgs = yargsParser(normalizeArgs(args), headParserArgs); // coincidentally head and allowed tail args are identical
     const inputs = parsedArgs._;
+
+    if (parsedArgs.version || parsedArgs.help) {
+        if (input) latest.warn = "Warn: ignoring stdin";
+        traceLinesInOrder('tail', latest);
+        return;
+    }
 
     if (inputs.length === 0) {
         if (input) {
