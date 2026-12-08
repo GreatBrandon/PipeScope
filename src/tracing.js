@@ -2,29 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const yargsParser = require('yargs-parser');
 const { getWorkDir } = require('./dirs');
-
-const parserArgs = {
-    configuration: {
-        // 'parse-numbers': false,
-        'boolean-negation': false,
-        'dot-notation': false,
-        'camel-case-expansion': false,
-    }
-};
-
-const headParserArgs = {
-    ...parserArgs, 
-    boolean: ['q', 'v', 'z', 'h', 'V'],
-    alias: {
-        q: ['quiet', 'silent'],
-        v: ['verbose'],
-        z: ['zero-terminated'],
-        h: ['help'],
-        V: ['version'],
-        c: ['bytes'],
-        n: ['lines'],
-    },
-};
+const parserArgs = require('./parserArgs');
 
 // count newlines in the first `limit` bytes of a file
 function scanFile(file, workDir, limit = Infinity) {
@@ -128,7 +106,7 @@ function traceHeadStdIn(latest, input) {
 }
 
 function traceHead(args, latest, input) {
-    const parsedArgs = yargsParser(normalizeArgs(args), headParserArgs);
+    const parsedArgs = yargsParser(normalizeArgs(args), parserArgs.head);
     const inputs = parsedArgs._;
     
     if (parsedArgs.version || parsedArgs.help) {
@@ -156,9 +134,8 @@ function traceHead(args, latest, input) {
     }
 
     let quietMode = parsedArgs.q;
-    let currentInputLine = 0;
+    let currentOutputLine = 0;
     let currentHeadLine = 1;
-    let currentTracedLine = 1; // 1 indexed
     let lineNums = [];
     let filenames = [];
     let ignoredStdIn = true;
@@ -172,30 +149,33 @@ function traceHead(args, latest, input) {
         } else {
             const stdIn = inputs[i] === '-';
             if (stdIn) ignoredStdIn = false;
-            const banner = stdIn ? '==> standard input <==' : '==> ' + inputs[i] + ' <==';
             const nextBanner = i+1 === inputs.length ? null : inputs[i+1] === '-' ? '==> standard input <==' : '==> ' + inputs[i+1] + ' <==';
 
-            while (currentInputLine < lines.length) {
-                if (lines[currentInputLine] === banner) {
-                    lineNums.push([currentHeadLine++, banner]);
+            lineNums.push([currentHeadLine++, stdIn ? '==> standard input <==' : '==> ' + inputs[i] + ' <==']);
+            filenames.push('head');
+            currentOutputLine++;
+
+            let currentTracedLine = 1;
+            while (currentOutputLine < lines.length) {
+                if (nextBanner !== null && lines[currentOutputLine] === '' && lines[currentOutputLine + 1] === nextBanner) {
+                    // the empty line before the next banner is always head output
+                    lineNums.push([currentHeadLine++, '']);
                     filenames.push('head');
-                    currentTracedLine = 1;
-                } else if (lines[currentInputLine] === nextBanner) {
-                    // when running e.g. (head app.log app2.log) and app.log contains ==> app2.log <== ,
-                    // it will get incorrectly flagged, that is a work in progress if it's even possible to detect
-                    currentTracedLine = 1;
+                    currentOutputLine++;
                     break;
-                } else {
-                    if (stdIn) {
-                        lineNums.push(input.lineNums[currentTracedLine-1]);
-                        filenames.push(input.filenames[currentTracedLine-1]);
-                    } else {
-                        lineNums.push([currentTracedLine, lines[currentInputLine]]);
-                        filenames.push(inputs[i]);
-                    }
-                    currentTracedLine++;
                 }
-                currentInputLine++;
+                if (lines[currentOutputLine] === nextBanner) {
+                    break;
+                }
+                if (stdIn) {
+                    lineNums.push(input.lineNums[currentTracedLine-1]);
+                    filenames.push(input.filenames[currentTracedLine-1]);
+                } else {
+                    lineNums.push([currentTracedLine, lines[currentOutputLine]]);
+                    filenames.push(inputs[i]);
+                }
+                currentTracedLine++;
+                currentOutputLine++;
             }
         }
     };
@@ -212,7 +192,7 @@ function traceTailStdIn(latest, input) {
 }
 
 function traceTail(args, latest, input) {
-    const parsedArgs = yargsParser(normalizeArgs(args), headParserArgs); // coincidentally head and allowed tail args are identical
+    const parsedArgs = yargsParser(normalizeArgs(args), parserArgs.tail);
     const inputs = parsedArgs._;
 
     if (parsedArgs.version || parsedArgs.help) {
@@ -241,14 +221,11 @@ function traceTail(args, latest, input) {
     }
 
     let quietMode = parsedArgs.q;
-    let currentInputLine = 0;
+    let currentOutputLine = 0;
     let currentTailLine = 1;
     let lineNums = [];
     let filenames = [];
     let ignoredStdIn = true;
-
-    let currentFileLines = [];
-    let currentFileNames = [];
 
     const lines = latest.out.split('\n');
     for (let i = 0; i < inputs.length; i++) {
@@ -259,32 +236,39 @@ function traceTail(args, latest, input) {
         } else {
             const stdIn = inputs[i] === '-';
             if (stdIn) ignoredStdIn = false;
-            const banner = stdIn ? '==> standard input <==' : '==> ' + inputs[i] + ' <==';
             const nextBanner = i+1 === inputs.length ? null : inputs[i+1] === '-' ? '==> standard input <==' : '==> ' + inputs[i+1] + ' <==';
+            
+            lineNums.push([currentTailLine++, stdIn ? '==> standard input <==' : '==> ' + inputs[i] + ' <==']);
+            filenames.push('tail');
+            currentOutputLine++;
 
-            while (currentInputLine < lines.length) {
-                if (lines[currentInputLine] === banner) {
-                    lineNums.push([currentTailLine++, banner]);
-                    filenames.push('tail');
-                    currentFileLines = [];
-                    currentFileNames = [];
-                } else if (lines[currentInputLine] === nextBanner) {
-                    // when running e.g. (tail app.log app2.log) and app.log contains ==> app2.log <== ,
-                    // it will get incorrectly flagged, that is a work in progress if it's even possible to detect
+            let currentFileLines = [];
+            let currentFileNames = [];
+            let appendEmptyLine = false;
+            while (currentOutputLine < lines.length) {
+                if (nextBanner !== null && lines[currentOutputLine] === '' && lines[currentOutputLine + 1] === nextBanner) {
+                    // the empty line before the next banner is always head output
+                    appendEmptyLine = true;
                     break;
-                } else {
-                    currentFileLines.push(lines[currentInputLine]);
-                    if (!stdIn) {
-                        currentFileNames.push(inputs[i]);
-                    }
                 }
-                currentInputLine++;
+                if (lines[currentOutputLine] === nextBanner) {
+                    break;
+                }
+                currentFileLines.push(lines[currentOutputLine]);
+                if (!stdIn) {
+                    currentFileNames.push(inputs[i]);
+                }
+                currentOutputLine++;
             }
 
             const fileLength = currentFileLines.length;
             if (stdIn) {
-                const start = input.lineNums.length - fileLength;
+                if (nextBanner !== null && input.out.endsWith('\n')) {
+                    input.lineNums = input.lineNums.slice(0, -1);
+                    input.filenames = input.filenames.slice(0, -1);
+                }
 
+                const start = input.lineNums.length - fileLength;
                 lineNums.push(...input.lineNums.slice(start));
                 filenames.push(...input.filenames.slice(start));
             } else {
@@ -294,6 +278,12 @@ function traceTail(args, latest, input) {
                     lineNums.push([totalLines+lineNum++, line]);
                     filenames.push(inputs[i]);
                 }
+            }
+
+            if (appendEmptyLine) {
+                lineNums.push([currentTailLine++, '']);
+                filenames.push('tail');
+                currentOutputLine++;
             }
         }
     };

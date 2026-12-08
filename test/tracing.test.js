@@ -70,6 +70,8 @@ describe('Test head tracing', () => {
         'head -2 app.log | head app.log - app2.log',
         'head -2 app.log | head app.log app2.log',
         'head -c -30 app.log app2.log',
+        'head app.log | head app2.log - - app.log', // 2 stdins
+        'head app.log | head -2 app2.log - - app.log', // 2 stdins
         'head -q app.log app2.log' // produces dummy output for now
     ];
     testPipelines(pipelines);
@@ -87,6 +89,8 @@ describe('Test tail tracing', () => {
         'tail -2 app.log | tail app.log - app2.log',
         'tail -2 app.log | tail app.log app2.log',
         'tail -c -30 app.log app2.log',
+        'tail app.log | tail app2.log - - app.log', // 2 stdins
+        'tail app.log | tail -n 2 app2.log - - app.log', // 2 stinds (must use -n 2 as linux doesn't allow -2 for multi files)
         'tail -q app.log app2.log' // produces dummy output for now
     ];
     testPipelines(pipelines);
