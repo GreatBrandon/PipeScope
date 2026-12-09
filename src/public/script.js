@@ -19,24 +19,33 @@ function renderStages() {
         const pre = document.createElement('pre');
         div.append(title, pre);
 
-        const hasTrace = showTrace && Array.isArray(s.lineNums) && Array.isArray(s.filenames);
+        const hasTrace = showTrace && Array.isArray(s.recs);
         if (hasTrace) {
-            const lines = s.out.split('\n');
-            if (lines[lines.length - 1] === '') lines.pop(); // drop trailing newline artifact
-            lines.forEach((text, n) => {
+            // drop the phantom trailing '' record (the "no output" artifact after the final newline)
+            const shown = s.recs.length && s.recs[s.recs.length - 1].text === ''
+                ? s.recs.slice(0, -1)
+                : s.recs;
+                
+            shown.forEach(r => {
                 const row = document.createElement('div');
                 row.className = 'traceLine';
+
                 const src = document.createElement('span');
                 src.className = 'traceSrc';
-                const file = s.filenames[n];
-                const num = s.lineNums[n] ? s.lineNums[n][0] : '?';
-                src.textContent = file !== undefined ? `${file}:${num}` : '';
+                src.textContent = r.src.map(x => `${x.file}:${x.line}`).join(', ');
+
                 const txt = document.createElement('span');
-                txt.textContent = text;
+                txt.textContent = r.text;
+
                 row.append(src, txt);
                 pre.append(row);
             });
-            if (s.err) pre.append(document.createTextNode('[error] ' + s.err));
+            if (s.err) {
+                const errRow = document.createElement('div');
+                errRow.className = 'traceLine';
+                errRow.textContent = '[error] ' + s.err;
+                pre.append(errRow);
+            }
         } else {
             pre.textContent = s.out + (s.err ? '\n[error] ' + s.err : '');
         }

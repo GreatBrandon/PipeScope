@@ -26,11 +26,20 @@ async function testPipelines(pipelines) {
             for (const r of results) {
                 if (r.warn) {
                     console.log(r.warn);
-                    if (!r.lineNums) continue; // dont throw if empty lineNums
+                    if (!r.recs) continue; // dont throw if empty lineNums
                 }
-                for (let i = 0; i < r.lineNums.length; i++) {
-                    console.log(r.filenames[i] + ':' + r.lineNums[i]);
+                const shown = r.recs.length && r.recs[r.recs.length - 1].text === ''
+                    ? r.recs.slice(0, -1)
+                    : r.recs;
+                    
+                shown.forEach(rec => {
+                    console.log(rec.src.map(x => `${x.file}:${x.line}`).join(', '), rec.text);
+                });
+
+                if (r.err) {
+                    console.log('[error] ' + r.err);
                 }
+                // console.log(JSON.stringify(r.recs.map(x => x.text)));
                 console.log();
             }
         });
@@ -65,6 +74,7 @@ describe('Test head tracing', () => {
         'ls -l | head -c -30 app.log',
         'ls -l | head -c -30 app.log - app2.log',
         'head',
+        'head -',
         'head app.log',
         'head -2 app.log',
         'head -2 app.log | head app.log - app2.log',
@@ -72,7 +82,10 @@ describe('Test head tracing', () => {
         'head -c -30 app.log app2.log',
         'head app.log | head app2.log - - app.log', // 2 stdins
         'head app.log | head -2 app2.log - - app.log', // 2 stdins
-        'head -q app.log app2.log' // produces dummy output for now
+        'head app.log | head -2 app2.log - app.log -', // 2 stdins
+        'head -q app.log app2.log', // produces dummy output for now
+        'head -v app.log',
+        'head app.log | head -v'
     ];
     testPipelines(pipelines);
 });
@@ -84,6 +97,7 @@ describe('Test tail tracing', () => {
         'ls -l | tail -c -30 app.log',
         'ls -l | tail -c -30 app.log - app2.log',
         'tail',
+        'tail -',
         'tail app.log',
         'tail -2 app.log',
         'tail -2 app.log | tail app.log - app2.log',
@@ -91,7 +105,10 @@ describe('Test tail tracing', () => {
         'tail -c -30 app.log app2.log',
         'tail app.log | tail app2.log - - app.log', // 2 stdins
         'tail app.log | tail -n 2 app2.log - - app.log', // 2 stinds (must use -n 2 as linux doesn't allow -2 for multi files)
-        'tail -q app.log app2.log' // produces dummy output for now
+        'tail app.log | tail -n 2 app2.log - app.log -', // 2 stdins
+        'tail -q app.log app2.log', // produces dummy output for now
+        'tail -v app.log',
+        'tail app.log | tail -v'
     ];
     testPipelines(pipelines);
 });

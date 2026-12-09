@@ -4,6 +4,8 @@ const yargsParser = require('yargs-parser');
 const { getWorkDir } = require('./dirs');
 const parserArgs = require('./parserArgs');
 
+const rec = (text, file, line) => ({ text, src: [{ file, line }] });
+
 // count newlines in the first `limit` bytes of a file
 function scanFile(file, workDir, limit = Infinity) {
     const p = path.resolve(workDir, file);
@@ -30,7 +32,7 @@ function scanFile(file, workDir, limit = Infinity) {
 function getTotalLines(file) {
     const s = scanFile(file, getWorkDir());
     if (!s) return null;
-    return s.newlines + 1; //(s.size > 0 && s.lastByte !== 10 ? 1 : 0); // unterminated last line counts
+    return {lines: s.newlines+1, terminated: s.lastByte === 10 }
 }
 
 function checkAndWarn(input, latest) {
@@ -74,41 +76,24 @@ function getSourceRecords(stage, results) {
 
 // TODO remove after everything is done
 function dummyRecords(latest) {
-    let filenames = [];
-    let lineNums = [];
-    let lineNum = 1;
-    const lines = latest.out.split('\n');
-    for (const line of lines) {
-        filenames.push('dummy');
-        lineNums.push([lineNum++, line]);
-    }
-    latest.filenames = filenames;
-    latest.lineNums = lineNums;
+    latest.recs = latest.out.split('\n').map((text, i) => rec(text, 'dummy', i + 1));
 }
 
-function traceLinesInOrder(cmd, latest) {
-    let filenames = [];
-    let lineNums = [];
-    let lineNum = 1;
-    const lines = latest.out.split('\n');
-    for (const line of lines) {
-        filenames.push(cmd);
-        lineNums.push([lineNum++, line]);
-    }
-    latest.filenames = filenames;
-    latest.lineNums = lineNums;
+function traceLinesInOrder(filenameOrCmd, latest) {
+    latest.recs = latest.out.split('\n').map((text, i) => rec(text, filenameOrCmd, i + 1));
 }
 
 function traceHeadStdIn(latest, input) {
-    const lines = latest.out.split('\n');
-    latest.lineNums = input.lineNums.slice(0, lines.length);
-    latest.filenames = input.filenames.slice(0, lines.length);
+    latest.recs = latest.out.split('\n').map((text, i) => ({
+        text,
+        src: input.recs[i] ? [...input.recs[i].src] : [{ file: 'head', line: i + 1 }]
+    }));
 }
 
 function traceHead(args, latest, input) {
     const parsedArgs = yargsParser(normalizeArgs(args), parserArgs.head);
     const inputs = parsedArgs._;
-    
+
     if (parsedArgs.version || parsedArgs.help) {
         if (input) latest.warn = "Warn: ignoring stdin";
         traceLinesInOrder('head', latest);
@@ -116,14 +101,19 @@ function traceHead(args, latest, input) {
     }
 
     if (inputs.length === 0) {
-        if (input) {
-            traceHeadStdIn(latest, input);
+        if (parsedArgs.verbose) {
+            inputs.push('-');
         } else {
-            throw new Error("Unsupported, empty input from stdin");
+            if (input) {
+                traceHeadStdIn(latest, input);
+            } else {
+                throw new Error("Unsupported, empty input from stdin");
+            }
+            return;
         }
-        return;
     }
-    if (inputs.length === 1) {
+
+    if (inputs.length === 1 && !parsedArgs.verbose) {
         if (inputs[0] !== '-') {
             if (input) latest.warn = "Warn: ignoring stdin";
             traceLinesInOrder(inputs[0], latest);
@@ -133,62 +123,75 @@ function traceHead(args, latest, input) {
         return;
     }
 
-    let quietMode = parsedArgs.q;
+    if (parsedArgs.quiet) {
+        latest.warn = 'Quiet mode, dummy results used'; // TODO
+        dummyRecords(latest);
+        return;
+    }
+
+    // multifile and verbose
     let currentOutputLine = 0;
     let currentHeadLine = 1;
-    let lineNums = [];
-    let filenames = [];
     let ignoredStdIn = true;
+    let stdinConsumed = false;
 
+    const recs = [];
+    const bannerOf = name => name === '-' ? '==> standard input <==' : '==> ' + name + ' <==';
     const lines = latest.out.split('\n');
     for (let i = 0; i < inputs.length; i++) {
-        if (quietMode) {
-            latest.warn = 'Dummy results used'; // TODO
-            dummyRecords(latest);
-            return;
-        } else {
-            const stdIn = inputs[i] === '-';
-            if (stdIn) ignoredStdIn = false;
-            const nextBanner = i+1 === inputs.length ? null : inputs[i+1] === '-' ? '==> standard input <==' : '==> ' + inputs[i+1] + ' <==';
-
-            lineNums.push([currentHeadLine++, stdIn ? '==> standard input <==' : '==> ' + inputs[i] + ' <==']);
-            filenames.push('head');
-            currentOutputLine++;
-
-            let currentTracedLine = 1;
-            while (currentOutputLine < lines.length) {
-                if (nextBanner !== null && lines[currentOutputLine] === '' && lines[currentOutputLine + 1] === nextBanner) {
-                    // the empty line before the next banner is always head output
-                    lineNums.push([currentHeadLine++, '']);
-                    filenames.push('head');
-                    currentOutputLine++;
-                    break;
-                }
-                if (lines[currentOutputLine] === nextBanner) {
-                    break;
-                }
-                if (stdIn) {
-                    lineNums.push(input.lineNums[currentTracedLine-1]);
-                    filenames.push(input.filenames[currentTracedLine-1]);
-                } else {
-                    lineNums.push([currentTracedLine, lines[currentOutputLine]]);
-                    filenames.push(inputs[i]);
-                }
-                currentTracedLine++;
-                currentOutputLine++;
-            }
+        const stdIn = inputs[i] === '-';
+        const stdinAvailable = stdIn && input && !stdinConsumed; // only the first '-' gets real stdin
+        if (stdIn) {
+            ignoredStdIn = false;
+            stdinConsumed = true;
         }
-    };
-    latest.lineNums = lineNums;
-    latest.filenames = filenames;
+        
+        const nextBanner = i + 1 === inputs.length ? null : bannerOf(inputs[i + 1]);
+
+        recs.push(rec(bannerOf(inputs[i]), 'head', currentHeadLine++));
+        currentOutputLine++;
+
+        let currentTracedLine = 1;
+        while (currentOutputLine < lines.length) {
+            if (nextBanner !== null && lines[currentOutputLine] === '' && lines[currentOutputLine + 1] === nextBanner) {
+                // the empty line before the next banner is always head output
+                recs.push(rec('', 'head', currentHeadLine++));
+                currentOutputLine++;
+                break;
+            }
+            if (lines[currentOutputLine] === nextBanner) {
+                break;
+            }
+            if (stdinAvailable) {
+                const r = input.recs[currentTracedLine - 1];
+                recs.push({
+                    text: lines[currentOutputLine],
+                    src: r ? [...r.src] : [{ file: 'head', line: currentHeadLine++ }]
+                });
+            } else if (stdIn) {
+                // stdin already consumed (or missing): head generated this line itself
+                recs.push(rec(lines[currentOutputLine], 'head', currentHeadLine++));
+            } else {
+                recs.push(rec(lines[currentOutputLine], inputs[i], currentTracedLine));
+            }
+            currentTracedLine++;
+            currentOutputLine++;
+        }
+    }
+    latest.recs = recs;
     if (ignoredStdIn && input) latest.warn = 'Warn: ignoring stdin';
 }
 
 function traceTailStdIn(latest, input) {
     const lines = latest.out.split('\n');
-    const start = input.lineNums.length - lines.length;
-    latest.lineNums = input.lineNums.slice(start);
-    latest.filenames = input.filenames.slice(start);
+    const start = Math.max(0, input.recs.length - lines.length);
+    latest.recs = lines.map((text, i) => {
+        const r = input.recs[start + i];
+        return {
+            text,                                                    // text from the real output
+            src: r ? [...r.src] : [{ file: 'tail', line: i + 1 }]    // sources from the input, copied
+        };
+    });
 }
 
 function traceTail(args, latest, input) {
@@ -202,15 +205,19 @@ function traceTail(args, latest, input) {
     }
 
     if (inputs.length === 0) {
-        if (input) {
-            traceTailStdIn(latest, input);
+        if (parsedArgs.verbose) {
+            inputs.push('-');
         } else {
-            throw new Error("Unsupported, empty input from stdin");
+            if (input) {
+                traceTailStdIn(latest, input);
+            } else {
+                throw new Error("Unsupported, empty input from stdin");
+            }
+            return;
         }
-        return;
     }
 
-    if (inputs.length === 1) {
+    if (inputs.length === 1 && !parsedArgs.verbose) {
         if (inputs[0] !== '-') {
             checkAndWarn(input, latest);
             traceFromBack(inputs[0], latest);
@@ -220,91 +227,90 @@ function traceTail(args, latest, input) {
         return;
     }
 
-    let quietMode = parsedArgs.q;
+    if (parsedArgs.quiet) {
+        latest.warn = 'Dummy results used'; // TODO
+        dummyRecords(latest);
+        return;
+    }
+
     let currentOutputLine = 0;
     let currentTailLine = 1;
-    let lineNums = [];
-    let filenames = [];
     let ignoredStdIn = true;
+    let stdinConsumed = false;
 
+    const recs = [];
+    const bannerOf = name => name === '-' ? '==> standard input <==' : '==> ' + name + ' <==';
     const lines = latest.out.split('\n');
     for (let i = 0; i < inputs.length; i++) {
-        if (quietMode) {
-            latest.warn = 'Dummy results used'; // TODO
-            dummyRecords(latest);
-            return;
-        } else {
-            const stdIn = inputs[i] === '-';
-            if (stdIn) ignoredStdIn = false;
-            const nextBanner = i+1 === inputs.length ? null : inputs[i+1] === '-' ? '==> standard input <==' : '==> ' + inputs[i+1] + ' <==';
-            
-            lineNums.push([currentTailLine++, stdIn ? '==> standard input <==' : '==> ' + inputs[i] + ' <==']);
-            filenames.push('tail');
+        const stdIn = inputs[i] === '-';
+        if (stdIn) ignoredStdIn = false;
+        const nextBanner = i + 1 === inputs.length ? null : bannerOf(inputs[i + 1]);
+
+        recs.push(rec(bannerOf(inputs[i]), 'tail', currentTailLine++));
+        currentOutputLine++;
+
+        const currentFileLines = [];
+        let appendEmptyLine = false;
+        while (currentOutputLine < lines.length) {
+            if (nextBanner !== null && lines[currentOutputLine] === '' && lines[currentOutputLine + 1] === nextBanner) {
+                // the empty line before the next banner is always tail output
+                appendEmptyLine = true;
+                break;
+            }
+            if (lines[currentOutputLine] === nextBanner) {
+                break;
+            }
+            currentFileLines.push(lines[currentOutputLine]);
             currentOutputLine++;
-
-            let currentFileLines = [];
-            let currentFileNames = [];
-            let appendEmptyLine = false;
-            while (currentOutputLine < lines.length) {
-                if (nextBanner !== null && lines[currentOutputLine] === '' && lines[currentOutputLine + 1] === nextBanner) {
-                    // the empty line before the next banner is always head output
-                    appendEmptyLine = true;
-                    break;
-                }
-                if (lines[currentOutputLine] === nextBanner) {
-                    break;
-                }
-                currentFileLines.push(lines[currentOutputLine]);
-                if (!stdIn) {
-                    currentFileNames.push(inputs[i]);
-                }
-                currentOutputLine++;
-            }
-
-            const fileLength = currentFileLines.length;
-            if (stdIn) {
-                if (nextBanner !== null && input.out.endsWith('\n')) {
-                    input.lineNums = input.lineNums.slice(0, -1);
-                    input.filenames = input.filenames.slice(0, -1);
-                }
-
-                const start = input.lineNums.length - fileLength;
-                lineNums.push(...input.lineNums.slice(start));
-                filenames.push(...input.filenames.slice(start));
-            } else {
-                const totalLines = getTotalLines(inputs[i]);
-                let lineNum = 1 - fileLength;
-                for (const line of currentFileLines) {
-                    lineNums.push([totalLines+lineNum++, line]);
-                    filenames.push(inputs[i]);
-                }
-            }
-
-            if (appendEmptyLine) {
-                lineNums.push([currentTailLine++, '']);
-                filenames.push('tail');
-                currentOutputLine++;
-            }
         }
-    };
-    latest.lineNums = lineNums;
-    latest.filenames = filenames;
+
+        const fileLength = currentFileLines.length;
+        const stdinAvailable = stdIn && input && !stdinConsumed; // only the first '-' gets real stdin
+        if (stdIn) stdinConsumed = true;
+
+        if (stdinAvailable) {
+            // local copy: never modify the previous stage's recs
+            let stdinRecs = input.recs;
+            if (nextBanner !== null && input.out.endsWith('\n')) {
+                stdinRecs = stdinRecs.slice(0, -1); // phantom '' is not part of this section
+            }
+            const start = Math.max(0, stdinRecs.length - fileLength);
+            currentFileLines.forEach((text, k) => {
+                const r = stdinRecs[start + k];
+                recs.push({
+                    text, // text from the real output
+                    src: r ? [...r.src] : [{ file: 'tail', line: currentTailLine++ }]
+                });
+            });
+        } else if (stdIn) {
+            // stdin already consumed (or missing): tail generated these lines itself
+            for (const text of currentFileLines) {
+                recs.push(rec(text, 'tail', currentTailLine++));
+            }
+        } else {
+            const info = getTotalLines(inputs[i]);
+            // terminated file followed by another banner: the phantom '' is the separator, not content
+            const lastLine = info.terminated && nextBanner !== null ? info.lines - 1 : info.lines;
+            const first = lastLine - fileLength + 1;
+            currentFileLines.forEach((text, k) => {
+                recs.push(rec(text, inputs[i], first + k));
+            });
+        }
+
+        if (appendEmptyLine) {
+            recs.push(rec('', 'tail', currentTailLine++));
+            currentOutputLine++;
+        }
+    }
+    latest.recs = recs;
     if (ignoredStdIn && input) latest.warn = 'Warn: ignoring stdin';
 }
 
 function traceFromBack(file, latest) {
-    let filenames = [];
-    let lineNums = [];
-    const totalLines = getTotalLines(file);
+    const totalLines = getTotalLines(file).lines;
     const lines = latest.out.split('\n');
-    let lineNum = 1 - lines.length;
-
-    for (const line of lines) {
-        filenames.push(file);
-        lineNums.push([totalLines+lineNum++, line]);
-    }
-    latest.lineNums = lineNums;
-    latest.filenames = filenames;
+    const first = totalLines - lines.length + 1; // file line number of the first output record
+    latest.recs = lines.map((text, i) => rec(text, file, first + i));
 }
 
 module.exports = {
