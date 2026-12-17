@@ -6,6 +6,15 @@ const parserArgs = require('./parserArgs');
 
 const rec = (text, file, line) => ({ text, src: [{ file, line }] });
 
+function checkVersionAndHelp(parsedArgs, latest, input, cmd) {
+    if (parsedArgs.version || parsedArgs.help) {
+        if (input) latest.warn = "Warn: ignoring stdin";
+        traceLinesInOrder(cmd, latest);
+        return true;
+    }
+    return false;
+}
+
 // count newlines in the first `limit` bytes of a file
 function scanFile(file, workDir, limit = Infinity) {
     const p = path.resolve(workDir, file);
@@ -68,6 +77,12 @@ function getSourceRecords(stage, results) {
         case 'tail':
             traceTail(args, latest, input);
             break;
+        case 'wc':
+            traceWC(args, latest, input);
+            break;
+        case 'uniq':
+            traceUniq(args, latest, input);
+            break;
         default:
             dummyRecords(latest);
             break;
@@ -94,11 +109,7 @@ function traceHead(args, latest, input) {
     const parsedArgs = yargsParser(normalizeArgs(args), parserArgs.head);
     const inputs = parsedArgs._;
 
-    if (parsedArgs.version || parsedArgs.help) {
-        if (input) latest.warn = "Warn: ignoring stdin";
-        traceLinesInOrder('head', latest);
-        return;
-    }
+    if (checkVersionAndHelp(parsedArgs, latest, input, 'head')) return;
 
     if (inputs.length === 0) {
         if (parsedArgs.verbose) {
@@ -198,11 +209,7 @@ function traceTail(args, latest, input) {
     const parsedArgs = yargsParser(normalizeArgs(args), parserArgs.tail);
     const inputs = parsedArgs._;
 
-    if (parsedArgs.version || parsedArgs.help) {
-        if (input) latest.warn = "Warn: ignoring stdin";
-        traceLinesInOrder('tail', latest);
-        return;
-    }
+    if (checkVersionAndHelp(parsedArgs, latest, input, 'tail')) return;
 
     if (inputs.length === 0) {
         if (parsedArgs.verbose) {
@@ -311,6 +318,49 @@ function traceFromBack(file, latest) {
     const lines = latest.out.split('\n');
     const first = totalLines - lines.length + 1; // file line number of the first output record
     latest.recs = lines.map((text, i) => rec(text, file, first + i));
+}
+
+function traceWC(args, latest, input) {
+    const parsedArgs = yargsParser(args, parserArgs.wc);
+    const inputs = parsedArgs._;
+
+    if (checkVersionAndHelp(parsedArgs, latest, input, 'wc')) return;
+
+    if (input && inputs.length > 0 && !inputs.includes('-')) {
+        latest.warn = 'Warn: ignoring stdin';
+    }
+
+    traceLinesInOrder('wc', latest);
+}
+
+function traceUniq(args, latest, input) {
+    const parsedArgs = yargsParser(args, parserArgs.uniq);
+    const inputs = parsedArgs._;
+
+    if (checkVersionAndHelp(parsedArgs, latest, input, 'uniq')) return;
+
+    if (inputs.length == 2) {
+        let warning = '';
+        if (input && inputs[0] !== '-') {
+            warning += 'Warn: ignoring stdin';
+        }
+
+        if (inputs[1] !== '-') {
+            warning += '\nWarn: output written to ' + inputs[1];
+        } else {
+            traceLinesInOrder('uniq', latest);
+        }
+        if (warning !== '') {
+            latest.warn = warning;
+        }
+        return;
+    }
+
+    if (input && inputs.length == 1 && inputs[0] !== '-') {
+        latest.warn = 'Warn: ignoring stdin';
+    }
+
+    traceLinesInOrder('uniq', latest);
 }
 
 module.exports = {

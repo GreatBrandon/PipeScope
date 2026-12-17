@@ -17,10 +17,10 @@ async function testPipelines(pipelines) {
                     return;
                 }
                 input = result.out;
-                if (input !== '') {
-                    getSourceRecords(stage, results)
-                } else {
-                    results[results.length - 1].warn = 'skipped due to no output';
+                try {
+                    getSourceRecords(stage, results);
+                } catch (e) {
+                    results[results.length - 1].warn = 'Tracing failed: ' + e.message;
                 }
             }
             for (const r of results) {
@@ -85,7 +85,9 @@ describe('Test head tracing', () => {
         'head app.log | head -2 app2.log - app.log -', // 2 stdins
         'head -q app.log app2.log', // produces dummy output for now
         'head -v app.log',
-        'head app.log | head -v'
+        'head app.log | head -v',
+        'head --help',
+        'head -V'
     ];
     testPipelines(pipelines);
 });
@@ -108,7 +110,39 @@ describe('Test tail tracing', () => {
         'tail app.log | tail -n 2 app2.log - app.log -', // 2 stdins
         'tail -q app.log app2.log', // produces dummy output for now
         'tail -v app.log',
-        'tail app.log | tail -v'
+        'tail app.log | tail -v',
+        'tail -h',
+        'tail --version'
+    ];
+    testPipelines(pipelines);
+});
+
+describe('Test wc tracing', () => {
+    const pipelines = [
+        'head app.log | wc',
+        'head app.log | wc -c',
+        'head app.log | wc app2.log',
+        'head app.log | wc app2.log -',
+        'wc app.log',
+        'wc app.log app2.log',
+        'wc app.log --total always',
+        'wc --help',
+        'wc -V'
+    ];
+    testPipelines(pipelines);
+});
+
+describe('Test uniq tracing', () => {
+    const pipelines = [
+        'head app.log | uniq',
+        'head app.log | uniq -c app2.log',
+        'head app.log | uniq app2.log -',
+        'head app.log | uniq app2.log app3.tmp | wc',
+        'head app.log | uniq - app3.tmp | wc',
+        'uniq app.log',
+        'uniq app.log app3.tmp',
+        'uniq -h',
+        'uniq --version'
     ];
     testPipelines(pipelines);
 });

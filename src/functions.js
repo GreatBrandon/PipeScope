@@ -21,7 +21,7 @@ const FORBIDDENARGS = {
     uniq: [],
     head: [],
     tail: ['-f', '--follow', '--pid', '-s', '--sleep-interval', '--max-unchanged-stats', '--use-polling', '--retry', '-F', '--debug'],
-    wc: [],
+    wc: ['--files0-from'],
     tr: [],
     ls: [],
     sed: [],
@@ -137,10 +137,10 @@ async function runStagesAndLog(stages) {
         results.push({ cmd: stage.join(' '), ...result });
         if (result.code !== 0) break;
         input = result.out;
-        if (input !== '') {
-            getSourceRecords(stage, results)
-        } else {
-            results[results.length - 1].warn = 'skipped due to no output';
+        try {
+            getSourceRecords(stage, results);
+        } catch (e) {
+            results[results.length - 1].warn = 'Tracing failed: ' + e.message;
         }
     }
     return {stages: results}

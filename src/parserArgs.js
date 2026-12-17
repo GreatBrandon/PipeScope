@@ -28,9 +28,31 @@ const headAndTailArgs = getParserArgs(['q', 'v', 'z'], {
         n: ['lines']
     });
 
+const wcArgs = getParserArgs(['c', 'm', 'l', 'L', 'w'], {
+        c: ['bytes'],
+        m: ['chars'],
+        l: ['lines'],
+        L: ['max-line-length'],
+        w: ['words']
+    });
+
+const uniqArgs = getParserArgs(['D', 'w', 'c', 'i', 'd', 's', 'f', 'u', 'z'], {
+    D: ['all-repeated'],
+    w: ['check-chars'],
+    c: ['count'],
+    i: ['ignore-case'],
+    d: ['repeated'],
+    s: ['skip-chars'],
+    f: ['skip-fields'],
+    u: ['unique'],
+    z: ['zero-terminated']
+});
+
 const parserArgs = {
     head: headAndTailArgs,
     tail: headAndTailArgs,
+    wc:   wcArgs,
+    uniq: uniqArgs,
     // override args like this
     // ls: getParserArgs(['help'], {
     //     h: ['human-readable']
