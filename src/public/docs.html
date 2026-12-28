@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="styles.css">
+<title>PipeScope documentation</title>
+<script>try { const t = localStorage.getItem('theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}</script>
+<style>
+.command { border-top: 1px solid var(--line); padding: 0.75rem 0; }
+.command summary { font-size: 1.05rem; font-weight: 600; cursor: pointer; }
+.command p { margin: 0.5rem 0 0.15rem; font-weight: 600; }
+.command summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.command ul { margin: 0; padding-left: 1.6rem; list-style: none; }
+</style>
+</head>
+<body>
+<header><h2>PipeScope documentation</h2></header>
+<h3>Supported commands</h3>
+<p>Run a command with --help for what each argument does.</p>
+<div id="commands">
+<section id="cmd-cat" class="command">
+<details>
+<summary>cat</summary>
+<p>✅ Allowed:</p>
+<ul>
+<li>All arguments</li>
+</ul>
+<p>🟨 Placeholder:</p>
+<ul>
+<li>All arguments</li>
+</ul>
+</details>
+</section>
+<section id="cmd-cd" class="command">
+<details>
+<summary>cd</summary>
+<p>✅ Allowed:</p>
+<ul>
+<li>path</li>
+</ul>
+<p>ℹ️ Extra info:</p>
+<ul>
+<li>Takes exactly one path. ~ and ~/ work.</li>
+<li>Can't be part of a pipeline.</li>
+</ul>
+</details>
+</section>
+<section id="cmd-cut" class="command">
+<details>
+<summary>cut</summary>
+<p>✅ Allowed:</p>
+<ul>
+<li>All arguments</li>
+</ul>
+<p>🟨 Placeholder:</p>
+<ul>
+<li>All arguments</li>
+</ul>
+</details>
+</section>
+<section id="cmd-echo" class="command">
+<details>
+<summary>echo</summary>
+<p>✅ Allowed:</p>
+<ul>
+<li>All arguments</li>
+</ul>
+</details>
+</section>
+<section id="cmd-find" class="command">
+<details>
+<summary>find</summary>
+<p>✅ Allowed:</p>
+<ul>
+<li>All other arguments</li>
+</ul>
+<p>❌ Blocked:</p>
+<ul>
+<li>-exec, -execdir (with a command that isn't allowed)</li>
+</ul>
+<p>🟨 Placeholder:</p>
+<ul>
+<li>All allowed arguments</li>
+</ul>
+<p>ℹ️ Extra info:</p>
+<ul>
+<li>The command after -exec or -execdir must be on this page (cd excluded).</li>
+</ul>
+</details>
+</section>
+<section id="cmd-grep" class="command">
+<details>
+<summary>grep</summary>
+<p>✅ Allowed:</p>
+<ul>
+<li>All arguments</li>
+</ul>
+<p>🟨 Placeholder:</p>
+<ul>
+<li>All arguments</li>
+</ul>
+<p>ℹ️ Extra info:</p>
+<ul>
+<li>No matches gives a non-zero exit, which stops the pipeline.</li>
+</ul>
+</details>
+</section>
+<section id="cmd-head" class="command">
+<details>
+<summary>head</summary>
+<p>✅ Allowed:</p>
+<ul>
+<li>-c, --bytes</li>
+<li>-n, --lines</li>
+<li>-NUM</li>
+<li>-v, --verbose</li>
+<li>--help</li>
+<li>--version</li>
+</ul>
+<p>🟨 Placeholder:</p>
+<ul>
+<li>-q, --quiet, --silent</li>
+<li>-z, --zero-terminated</li>
+</ul>
+<p>ℹ️ Extra info:</p>
+<ul>
+<li>-q is placeholder only with multiple inputs or with -v.</li>
+<li>-z output uses NUL separators, but tracing splits on newlines, so line numbers may be wrong.</li>
+</ul>
+</details>
+</section>
+<section id="cmd-ls" class="command">
+<details>
+<summary>ls</summary>
+<p>✅ Allowed:</p>
+<ul>
+<li>All arguments</li>
+</ul>
+</details>
+</section>
+<section id="cmd-sed" class="command">
+<details>
+<summary>sed</summary>
+<p>✅ Allowed:</p>
+<ul>
+<li>All arguments</li>
+</ul>
+<p>🟨 Placeholder:</p>
+<ul>
+<li>All arguments</li>
+</ul>
+</details>
+</section>
+<section id="cmd-sort" class="command">
+<details>
+<summary>sort</summary>
+<p>✅ Allowed:</p>
+<ul>
+<li>All arguments</li>
+</ul>
+
+</details>
+</section>
+<section id="cmd-tail" class="command">
+<details>
+<summary>tail</summary>
+<p>✅ Allowed:</p>
+<ul>
+<li>-c, --bytes</li>
+<li>-n, --lines</li>
+<li>-NUM</li>
+<li>-v, --verbose</li>
+<li>--help</li>
+<li>--version</li>
+</ul>
+<p>❌ Blocked:</p>
+<ul>
+<li>-f, --follow</li>
+<li>-F</li>
+<li>--pid</li>
+<li>-s, --sleep-interval</li>
+<li>--max-unchanged-stats</li>
+<li>--use-polling</li>
+<li>--retry</li>
+<li>--debug</li>
+</ul>
+<p>🟨 Placeholder:</p>
+<ul>
+<li>-q, --quiet, --silent</li>
+<li>-z, --zero-terminated</li>
+</ul>
+<p>ℹ️ Extra info:</p>
+<ul>
+<li>-q is placeholder only with multiple inputs or with -v.</li>
+<li>-z output uses NUL separators, but tracing splits on newlines, so line numbers may be wrong.</li>
+</ul>
+</details>
+</section>
+<section id="cmd-tr" class="command">
+<details>
+<summary>tr</summary>
+<p>✅ Allowed:</p>
+<ul>
+<li>All arguments</li>
+</ul>
+<p>🟨 Placeholder:</p>
+<ul>
+<li>All arguments</li>
+</ul>
+<p>ℹ️ Extra info:</p>
+<ul>
+<li>Reads piped input only.</li>
+</ul>
+</details>
+</section>
+<section id="cmd-uniq" class="command">
+<details>
+<summary>uniq</summary>
+<p>✅ Allowed:</p>
+<ul>
+<li>-c, --count</li>
+<li>-d, --repeated</li>
+<li>-D, --all-repeated</li>
+<li>--group</li>
+<li>-f, --skip-fields</li>
+<li>-i, --ignore-case</li>
+<li>-s, --skip-chars</li>
+<li>-u, --unique</li>
+<li>-w, --check-chars</li>
+<li>--help</li>
+<li>--version</li>
+</ul>
+<p>🟨 Placeholder:</p>
+<ul>
+<li>-z, --zero-terminated</li>
+<li>output file</li>
+</ul>
+<p>ℹ️ Extra info:</p>
+<ul>
+<li>Attach values to -f, -s and -w (-f1, --skip-fields=1). With a space, tracing may warn wrongly or fail.</li>
+<li>A second file name is an output file. It gets written, and that stage isn't traced.</li>
+<li>Tracing labels lines uniq:N, not with their original source.</li>
+<li>-z output uses NUL separators, but tracing splits on newlines, so line numbers may be wrong.</li>
+</ul>
+</details>
+</section>
+<section id="cmd-wc" class="command">
+<details>
+<summary>wc</summary>
+<p>✅ Allowed:</p>
+<ul>
+<li>-c, --bytes</li>
+<li>-m, --chars</li>
+<li>-l, --lines</li>
+<li>-L, --max-line-length</li>
+<li>-w, --words</li>
+<li>--total</li>
+<li>--help</li>
+<li>--version</li>
+</ul>
+<p>❌ Blocked:</p>
+<ul>
+<li>--files0-from</li>
+</ul>
+<p>ℹ️ Extra info:</p>
+<ul>
+<li>Tracing labels lines wc:N, not with their original source.</li>
+</ul>
+</details>
+</section>
+</div>
+</body>
+</html>
