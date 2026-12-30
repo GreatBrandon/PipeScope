@@ -20,12 +20,12 @@ async function testPipelines(pipelines) {
                 try {
                     getSourceRecords(stage, results);
                 } catch (e) {
-                    results[results.length - 1].warn = 'Tracing failed: ' + e.message;
+                    (results[results.length - 1].warn ??= []).push('Tracing failed: ' + e.message);
                 }
             }
             for (const r of results) {
                 if (r.warn) {
-                    console.log(r.warn);
+                    for (const w of r.warn) console.log(w);
                     if (!r.recs) continue; // dont throw if empty lineNums
                 }
                 const shown = r.recs.length && r.recs[r.recs.length - 1].text === ''
@@ -143,6 +143,28 @@ describe('Test uniq tracing', () => {
         'uniq app.log app3.tmp',
         'uniq -h',
         'uniq --version'
+    ];
+    testPipelines(pipelines);
+});
+
+describe('Test cat tracing', () => {
+    const pipelines = [
+        'ls -l | cat',
+        'ls -l | cat -n',
+        'ls -l | cat --show-all',
+        'cat',
+        'cat -',
+        'cat - app.log',
+        'cat app.log',
+        'cat app.log app2.log',
+        'cat app2.log app.log',
+        'cat app.log | cat app2.log',
+        'cat app.log | cat app2.log -',
+        'cat app.log | cat app2.log - app.log',
+        'cat app.log | cat app2.log - app.log -',
+        'cat app2.log | cat - app.log',
+        'cat --help',
+        'cat -V'
     ];
     testPipelines(pipelines);
 });

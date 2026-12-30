@@ -51,10 +51,12 @@ function renderStages() {
         }
 
         if (showTrace && s.warn) {
-            const warn = document.createElement('p');
-            warn.className = 'traceWarn';
-            warn.textContent = s.warn;
-            div.append(warn);
+            s.warn.forEach(w => {
+                const warn = document.createElement('p');
+                warn.className = 'traceWarn';
+                warn.textContent = w;
+                div.append(warn);
+            });
         }
         box.append(div);
     });

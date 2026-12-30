@@ -6,9 +6,17 @@ const parserArgs = require('./parserArgs');
 
 const rec = (text, file, line) => ({ text, src: [{ file, line }] });
 
+function addWarn(latest, warning) {
+    (latest.warn ??= []).push(warning);
+}
+
+function checkAndWarn(input, latest) {
+    if (input) addWarn(latest, 'Warn: ignoring stdin');
+}
+
 function checkVersionAndHelp(parsedArgs, latest, input, cmd) {
     if (parsedArgs.version || parsedArgs.help) {
-        if (input) latest.warn = "Warn: ignoring stdin";
+        checkAndWarn(input, latest);
         traceLinesInOrder(cmd, latest);
         return true;
     }
@@ -44,10 +52,6 @@ function getTotalLines(file) {
     return {lines: s.newlines+1, terminated: s.lastByte === 10 }
 }
 
-function checkAndWarn(input, latest) {
-    if (input) latest.warn = "Warn: ignoring stdin";
-}
-
 // Normalizes args such as -1 into -n 1 (head and tail)
 function normalizeArgs(args) {
     return args.map(arg => {
@@ -68,7 +72,7 @@ function getSourceRecords(stage, results) {
     switch (cmd) {
         case 'ls':
         case 'echo':
-            if (input) latest.warn = "Warn: ignoring stdin";
+            checkAndWarn(input, latest);
             traceLinesInOrder(cmd, latest);
             break;
         case 'head':
@@ -82,6 +86,9 @@ function getSourceRecords(stage, results) {
             break;
         case 'uniq':
             traceUniq(args, latest, input);
+            break;
+        case 'cat':
+            traceCat(args, latest, input);
             break;
         default:
             dummyRecords(latest);
@@ -126,7 +133,7 @@ function traceHead(args, latest, input) {
 
     if (inputs.length === 1 && !parsedArgs.verbose) {
         if (inputs[0] !== '-') {
-            if (input) latest.warn = "Warn: ignoring stdin";
+            checkAndWarn(input, latest);
             traceLinesInOrder(inputs[0], latest);
         } else {
             traceHeadStdIn(latest, input);
@@ -135,7 +142,7 @@ function traceHead(args, latest, input) {
     }
 
     if (parsedArgs.quiet) {
-        latest.warn = 'Quiet mode, dummy results used'; // TODO
+        addWarn(latest, 'Quiet mode, dummy results used'); // TODO
         dummyRecords(latest);
         return;
     }
@@ -190,7 +197,7 @@ function traceHead(args, latest, input) {
         }
     }
     latest.recs = recs;
-    if (ignoredStdIn && input) latest.warn = 'Warn: ignoring stdin';
+    if (ignoredStdIn && input) addWarn(latest, 'Warn: ignoring stdin');
 }
 
 function traceTailStdIn(latest, input) {
@@ -235,7 +242,7 @@ function traceTail(args, latest, input) {
     }
 
     if (parsedArgs.quiet) {
-        latest.warn = 'Dummy results used'; // TODO
+        addWarn(latest, 'Dummy results used'); // TODO
         dummyRecords(latest);
         return;
     }
@@ -310,7 +317,7 @@ function traceTail(args, latest, input) {
         }
     }
     latest.recs = recs;
-    if (ignoredStdIn && input) latest.warn = 'Warn: ignoring stdin';
+    if (ignoredStdIn && input) addWarn(latest, 'Warn: ignoring stdin');
 }
 
 function traceFromBack(file, latest) {
@@ -327,7 +334,7 @@ function traceWC(args, latest, input) {
     if (checkVersionAndHelp(parsedArgs, latest, input, 'wc')) return;
 
     if (input && inputs.length > 0 && !inputs.includes('-')) {
-        latest.warn = 'Warn: ignoring stdin';
+        addWarn(latest, 'Warn: ignoring stdin');
     }
 
     traceLinesInOrder('wc', latest);
@@ -340,29 +347,107 @@ function traceUniq(args, latest, input) {
     if (checkVersionAndHelp(parsedArgs, latest, input, 'uniq')) return;
 
     if (inputs.length == 2) {
-        let warning = '';
         if (input && inputs[0] !== '-') {
-            warning += 'Warn: ignoring stdin';
+            addWarn(latest, 'Warn: ignoring stdin');
         }
 
         if (inputs[1] !== '-') {
-            warning += '\nWarn: output written to ' + inputs[1];
+            addWarn(latest, 'Warn: output written to ' + inputs[1]);
         } else {
             traceLinesInOrder('uniq', latest);
-        }
-        if (warning !== '') {
-            latest.warn = warning;
         }
         return;
     }
 
     if (input && inputs.length == 1 && inputs[0] !== '-') {
-        latest.warn = 'Warn: ignoring stdin';
+        addWarn(latest, 'Warn: ignoring stdin');
     }
 
     traceLinesInOrder('uniq', latest);
 }
 
+function traceCat(args, latest, input) {
+    const parsedArgs = yargsParser(args, parserArgs.cat);
+    const inputs = parsedArgs._;
+    const lines = latest.out.split('\n');
+
+    if (checkVersionAndHelp(parsedArgs, latest, input, 'cat')) return;
+
+    if (inputs.length === 0) {
+        if (!input) throw new Error('Invalid state no input');
+        latest.recs = lines.map((text, i) => ({
+            text,
+            src: [...input.recs[i].src]
+        }));
+        return;
+    }
+
+    const usesStdin = inputs.includes('-');
+    if (usesStdin && !input) addWarn(latest, 'Warn: attempting to read from empty stdin');
+    if (input && !usesStdin) addWarn(latest, 'Warn: ignoring stdin');
+
+    const recs = [];
+    let lastLineTerminated = true;
+    let stdinConsumed = false;
+    let phantomSrc = null; // sources for the trailing '' record
+
+    // adds one output line; joins the previous record if that input had no trailing newline
+    const addLine = src => {
+        if (!lastLineTerminated) {
+            recs[recs.length - 1].src.push(...src);
+            lastLineTerminated = true;
+        } else {
+            recs.push({ text: '', src });
+        }
+    };
+
+    for (const inp of inputs) {
+        let count, terminated, srcOf, phantom;
+
+        if (inp === '-') {
+            if (stdinConsumed) {
+                addWarn(latest, 'Warn: stdin was attempted to be consumed twice');
+                continue;
+            }
+            stdinConsumed = true;
+            if (!input) continue;
+            const endsNl = input.out.endsWith('\n');
+            count = input.out === '' ? 0 : input.recs.length - (endsNl ? 1 : 0);
+            terminated = input.out === '' || endsNl;
+            srcOf = k => [...input.recs[k].src];
+            phantom = endsNl ? [...input.recs[count].src] : null;
+        } else {
+            const info = getTotalLines(inp);
+            terminated = info.terminated;
+            count = terminated ? info.lines - 1 : info.lines; // lines includes the phantom when terminated
+            srcOf = k => [{ file: inp, line: k + 1 }];
+            phantom = terminated ? [{ file: inp, line: count + 1 }] : null;
+        }
+
+        if (count === 0) continue; // empty input changes nothing
+
+        for (let k = 0; k < count; k++) addLine(srcOf(k));
+        lastLineTerminated = terminated;
+        phantomSrc = phantom;
+    }
+
+    // output ends with '\n': keep the trailing '' record (recs.length === out.split('\n').length)
+    if (lines[lines.length - 1] === '') {
+        recs.push({ text: '', src: phantomSrc || [{ file: 'cat', line: 1 }] });
+    }
+
+    // options like -s can drop lines, so sources can't be matched up
+    if (recs.length !== lines.length) {
+        addWarn(latest, 'Dummy results used');
+        dummyRecords(latest);
+        return;
+    }
+
+    recs.forEach((r, i) => { r.text = lines[i]; }); // text always comes from the real output
+    latest.recs = recs;
+}
+
 module.exports = {
-    getSourceRecords
+    getSourceRecords,
+    addWarn
 }

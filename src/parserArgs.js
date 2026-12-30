@@ -21,20 +21,30 @@ function getParserArgs(boolean = [], alias = {}) {
 }
 
 const headAndTailArgs = getParserArgs(['q', 'v', 'z'], {
-        q: ['quiet', 'silent'],
-        v: ['verbose'],
-        z: ['zero-terminated'],
-        c: ['bytes'],
-        n: ['lines']
-    });
+    q: ['quiet', 'silent'],
+    v: ['verbose'],
+    z: ['zero-terminated'],
+    c: ['bytes'],
+    n: ['lines']
+});
 
 const wcArgs = getParserArgs(['c', 'm', 'l', 'L', 'w'], {
-        c: ['bytes'],
-        m: ['chars'],
-        l: ['lines'],
-        L: ['max-line-length'],
-        w: ['words']
-    });
+    c: ['bytes'],
+    m: ['chars'],
+    l: ['lines'],
+    L: ['max-line-length'],
+    w: ['words']
+});
+
+const catArgs = getParserArgs(['A', 'b', 'e', 'E', 'n', 's', 't', 'T', 'u', 'v'], {
+    A: ['show-all'],
+    b: ['number-nonblank'],
+    E: ['show-ends'],
+    n: ['number'],
+    s: ['squeeze-blank'],
+    T: ['show-tabs'],
+    v: ['show-nonprinting'],
+});
 
 const uniqArgs = getParserArgs(['D', 'w', 'c', 'i', 'd', 's', 'f', 'u', 'z'], {
     D: ['all-repeated'],
@@ -53,6 +63,7 @@ const parserArgs = {
     tail: headAndTailArgs,
     wc:   wcArgs,
     uniq: uniqArgs,
+    cat:  catArgs
     // override args like this
     // ls: getParserArgs(['help'], {
     //     h: ['human-readable']

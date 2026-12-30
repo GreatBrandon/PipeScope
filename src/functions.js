@@ -3,7 +3,7 @@ const { spawn } = require('child_process');
 const path = require('path');
 const fs = require('fs');
 const HOMEDIR = require('os').homedir()
-const { getSourceRecords } = require('./tracing');
+const { getSourceRecords, addWarn } = require('./tracing');
 const { getWorkDir, setWorkDir } = require('./dirs');
 
 // TODO block: 
@@ -140,7 +140,7 @@ async function runStagesAndLog(stages) {
         try {
             getSourceRecords(stage, results);
         } catch (e) {
-            results[results.length - 1].warn = 'Tracing failed: ' + e.message;
+            addWarn(results[results.length - 1], 'Tracing failed: ' + e.message);
         }
     }
     return {stages: results}
