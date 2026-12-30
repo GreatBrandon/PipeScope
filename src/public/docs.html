@@ -59,7 +59,15 @@
 </ul>
 <p>🟨 Placeholder:</p>
 <ul>
-<li>All arguments</li>
+<li>-s, --only-delimited</li>
+<li>-z, --zero-terminated</li>
+</ul>
+<p>ℹ️ Extra info:</p>
+<ul>
+<li>-s drops lines without the delimiter, so sources can't be matched to lines. Placeholder labels are used (dummy:N), and the output may be empty.</li>
+<li>-z output uses NUL separators, but tracing splits on newlines, so tracing may fall back to placeholder labels or the line numbers may be wrong.</li>
+<li>If the number of traced lines doesn't match the real output, placeholder labels are used with a warning.</li>
+<li>Files that aren't regular files (pipes, /dev/zero, directories) can't be traced.</li>
 </ul>
 </details>
 </section>
@@ -141,6 +149,20 @@
 <ul>
 <li>All arguments</li>
 </ul>
+</details>
+</section>
+<section id="cmd-od" class="command">
+<details>
+<summary>od</summary>
+<p>✅ Allowed:</p>
+<ul>
+<li>All arguments</li>
+</ul>
+<p>🟨 Placeholder:</p>
+<ul>
+<li>All arguments</li>
+</ul>
+<p>ℹ️ Extra info:</p>
 </details>
 </section>
 <section id="cmd-sed" class="command">

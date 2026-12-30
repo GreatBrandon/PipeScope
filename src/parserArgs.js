@@ -58,12 +58,24 @@ const uniqArgs = getParserArgs(['D', 'w', 'c', 'i', 'd', 's', 'f', 'u', 'z'], {
     z: ['zero-terminated']
 });
 
+const cutArgs = getParserArgs(['w', 's', 'z', 'n', 'complement'], {
+    b: ['bytes'],
+    c: ['characters'],
+    d: ['delimiter'],
+    f: ['fields'],
+    s: ['only-delimited'],
+    z: ['zero-terminated'],
+    O: ['output-delimiter'],
+    n: ['no-partial']
+});
+
 const parserArgs = {
     head: headAndTailArgs,
     tail: headAndTailArgs,
     wc:   wcArgs,
     uniq: uniqArgs,
-    cat:  catArgs
+    cat:  catArgs,
+    cut:  cutArgs
     // override args like this
     // ls: getParserArgs(['help'], {
     //     h: ['human-readable']

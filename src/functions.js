@@ -9,7 +9,7 @@ const { getWorkDir, setWorkDir } = require('./dirs');
 // TODO block: 
 // find -delete
 // sed -i, e, w
-const ALLOWED = new Set(['cat', 'grep', 'cut', 'sort', 'uniq', 'head', 'tail', 'wc', 'tr', 'ls', 'sed', 'find', 'echo']);
+const ALLOWED = new Set(['cat', 'grep', 'cut', 'sort', 'uniq', 'head', 'tail', 'wc', 'tr', 'ls', 'sed', 'find', 'echo', 'od']);
 
 // TODO add argument lists
 // empty will mean all allowed
@@ -26,7 +26,8 @@ const FORBIDDENARGS = {
     ls: [],
     sed: [],
     find: [], // -exec and -execdir calculated separately
-    echo: []
+    echo: [],
+    od: []
 }
 
 // parse the pipeline into stages using a built in shell parser

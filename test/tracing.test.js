@@ -168,3 +168,27 @@ describe('Test cat tracing', () => {
     ];
     testPipelines(pipelines);
 });
+
+describe('Test cut tracing', () => {
+    const pipelines = [
+        'ls -l | cut -f 1',
+        'ls -l | cut -f 1 -s',
+        'ls -l | cut -f 1 -z',
+        'cut -f 1',
+        'cut -f 1 -',
+        'cut -f 1 - app.log',
+        'cut -f 1 app.log',
+        'cut -f 1 -s app.log',
+        'cut -f 1 -z app.log',
+        'cut -f 1 app.log app2.log',
+        'cut -f 1 app2.log app.log',
+        'cut -f 1 app.log | cut -f 1 app2.log',
+        'cut -f 1 app.log | cut -f 1 app2.log -',
+        'cut -f 1 app.log | cut -f 1 app2.log - app.log',
+        'cut -f 1 app.log | cut -f 1 app2.log - app.log -',
+        'cut -f 1 app2.log | cut -f 1 - app.log',
+        'cut --help',
+        'cut -V'
+    ];
+    testPipelines(pipelines);
+});

@@ -90,6 +90,9 @@ function getSourceRecords(stage, results) {
         case 'cat':
             traceCat(args, latest, input);
             break;
+        case 'cut':
+            traceCut(args, latest, input);
+            break;
         default:
             dummyRecords(latest);
             break;
@@ -444,6 +447,87 @@ function traceCat(args, latest, input) {
     }
 
     recs.forEach((r, i) => { r.text = lines[i]; }); // text always comes from the real output
+    latest.recs = recs;
+}
+
+function traceCut(args, latest, input) {
+    const parsedArgs = yargsParser(args, parserArgs.cut);
+    const inputs = parsedArgs._;
+    const lines = latest.out.split('\n');
+
+    if (checkVersionAndHelp(parsedArgs, latest, input, 'cut')) return;
+
+    if (parsedArgs.s) {
+        dummyRecords(latest);
+        if (latest.out) addWarn(latest, '-s argument used, dummy records used');
+        else addWarn(latest, '-s argument used, no records found');
+        return;
+    }
+
+    if (parsedArgs.z) {
+        dummyRecords(latest);
+        addWarn(latest, '-z argument used, dummy records used');
+        return;
+    }
+
+    if (inputs.length === 0) {
+        if (!input) throw new Error('Invalid state no input');
+        latest.recs = lines.map((text, i) => ({
+            text,
+            src: [...input.recs[i].src]
+        }));
+        return;
+    }
+    
+    const usesStdin = inputs.includes('-');
+    if (usesStdin && !input) addWarn(latest, 'Warn: attempting to read from empty stdin');
+    if (input && !usesStdin) addWarn(latest, 'Warn: ignoring stdin');
+
+    const recs = [];
+    let stdinConsumed = false;
+    let phantomSrc = null; // sources for the trailing '' record
+
+    for (const inp of inputs) {
+        let count, srcOf, phantom;
+
+        if (inp === '-') {
+            if (stdinConsumed) {
+                addWarn(latest, 'Warn: stdin was attempted to be consumed twice');
+                continue;
+            }
+            stdinConsumed = true;
+            if (!input) continue;
+            const endsNl = input.out.endsWith('\n');
+            count = input.out === '' ? 0 : input.recs.length - (endsNl ? 1 : 0);
+            srcOf = k => [...input.recs[k].src];
+            phantom = endsNl ? [...input.recs[count].src] : [{ file: 'cut', line: count + 1 }];
+        } else {
+            const info = getTotalLines(inp);
+            if (!info) throw new Error(`Unsupported operand: ${inp}`);
+            count = info.terminated ? info.lines - 1 : info.lines;
+            srcOf = k => [{ file: inp, line: k + 1 }];
+            phantom = [{ file: inp, line: count + 1 }];
+        }
+
+        if (count === 0) continue;
+
+        // cut never joins inputs: each line is its own record, and an
+        // unterminated last line still gets a newline in the output
+        for (let k = 0; k < count; k++) recs.push({ text: '', src: srcOf(k) });
+        phantomSrc = phantom;
+    }
+
+    if (lines[lines.length - 1] === '') {
+        recs.push({ text: '', src: phantomSrc || [{ file: 'cut', line: 1 }] });
+    }
+
+    if (recs.length !== lines.length) {
+        addWarn(latest, 'Dummy results used');
+        dummyRecords(latest);
+        return;
+    }
+
+    recs.forEach((r, i) => { r.text = lines[i]; });
     latest.recs = recs;
 }
 
