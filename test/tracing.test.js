@@ -13,7 +13,7 @@ async function testPipelines(pipelines) {
                 const result = await runStage(stage, input);
                 results.push({ cmd: stage.join(' '), ...result });
                 if (result.code !== 0) {
-                    console.log('stage failed');
+                    console.log('Stage failed: ', results[results.length-1].cmd);
                     return;
                 }
                 input = result.out;
@@ -189,6 +189,70 @@ describe('Test cut tracing', () => {
         'cut -f 1 app2.log | cut -f 1 - app.log',
         'cut --help',
         'cut -V'
+    ];
+    testPipelines(pipelines);
+});
+
+describe('Test tr tracing', () => {
+    const pipelines = [
+        // already in your list
+        'cat app.log | tr E A',
+        'cat app.log | tr -C E A',
+        'cat app.log | tr -d E A',
+        'cat app.log | tr -d -s E A',
+        'cat app.log | tr -s E A',
+        'cat app.log | tr -t E A',
+        String.raw`cat app.log | tr -c '\n' A`,
+        String.raw`cat app.log | tr -d -s '\n' A`,
+        String.raw`cat app.log | tr -s '\n' A`,
+        String.raw`cat app.log | tr -t '\n' A`,
+        'tr --help',
+        'tr -V',
+
+        // plain translation: one character to one character, same line count
+        'cat app.log | tr a-z A-Z',
+        `cat app.log | tr '[:lower:]' '[:upper:]'`,
+        'cat app.log | tr -t abc X',
+        'cat app.log | tr -c E A',
+        'ls -l | tr -c a-z X',
+
+        // translation that changes the line count
+        String.raw`cat app.log | tr E '\n'`,
+        String.raw`cat app.log | tr -t E '\n'`,
+        String.raw`cat app.log | tr '\n' ' '`,
+        String.raw`cat app.log | tr '\n' '\n'`,
+
+        // delete only
+        'cat app.log | tr -d E',
+        `cat app.log | tr -d '[:digit:]'`,
+        String.raw`cat app.log | tr -d '\n'`,
+        String.raw`cat app.log | tr -cd '\n'`,
+        `cat app.log | tr -cd '[:alpha:]'`,
+        'cat app.log | tr -d Z',                    // nothing to delete: output equals input
+        `cat app.log | tr -d '[:print:]\\n'`,       // deletes everything: empty output
+
+        // squeeze only
+        'cat app.log | tr -s E',
+        'cat app.log | tr -s a-z',
+        String.raw`cat app.log | tr -s '\n'`,
+        `ls -l | tr -s ' '`,
+
+        // delete + squeeze (-ds): SET2 is only the squeeze set
+        'cat app.log | tr -ds E A',
+        'cat app.log | tr -sd E A',
+        String.raw`cat app.log | tr -ds '\n' E`,
+
+        // translate + squeeze: falls back to dummy records
+        'cat app.log | tr -s a-z A-Z',
+        `cat app.log | tr -cs 'A-Za-z' '\\n'`,
+        'cat app.log | tr -s -t abc X',
+
+        // input records that already have several sources, or that lack a trailing newline
+        String.raw`cat app.log app2.log | tr -d '\n'`,
+        String.raw`cat app2.log | tr -d '\n'`,
+        `cat app2.log | tr E A`,
+        `cat app.log app2.log | tr E A`,
+        String.raw`cat app2.log app.log | tr E '\n'`,
     ];
     testPipelines(pipelines);
 });

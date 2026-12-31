@@ -69,13 +69,21 @@ const cutArgs = getParserArgs(['w', 's', 'z', 'n', 'complement'], {
     n: ['no-partial']
 });
 
+const trArgs = getParserArgs(['c', 'd', 's', 't'], {
+    c: ['complement', 'C'],
+    d: ['delete'],
+    s: ['squeeze-repeats'],
+    t: ['truncate-set1']
+});
+
 const parserArgs = {
     head: headAndTailArgs,
     tail: headAndTailArgs,
     wc:   wcArgs,
     uniq: uniqArgs,
     cat:  catArgs,
-    cut:  cutArgs
+    cut:  cutArgs,
+    tr:   trArgs
     // override args like this
     // ls: getParserArgs(['help'], {
     //     h: ['human-readable']

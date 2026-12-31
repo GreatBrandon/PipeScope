@@ -9,7 +9,7 @@ const { getWorkDir, setWorkDir } = require('./dirs');
 // TODO block: 
 // find -delete
 // sed -i, e, w
-const ALLOWED = new Set(['cat', 'grep', 'cut', 'sort', 'uniq', 'head', 'tail', 'wc', 'tr', 'ls', 'sed', 'find', 'echo', 'od']);
+const ALLOWED = new Set(['cat', 'grep', 'cut', 'sort', 'uniq', 'head', 'tail', 'wc', 'tr', 'ls', 'find', 'echo', 'od']);
 
 // TODO add argument lists
 // empty will mean all allowed
@@ -24,7 +24,6 @@ const FORBIDDENARGS = {
     wc: ['--files0-from'],
     tr: [],
     ls: [],
-    sed: [],
     find: [], // -exec and -execdir calculated separately
     echo: [],
     od: []

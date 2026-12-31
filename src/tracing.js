@@ -93,6 +93,9 @@ function getSourceRecords(stage, results) {
         case 'cut':
             traceCut(args, latest, input);
             break;
+        case 'tr':
+            traceTr(args, latest, input);
+            break;
         default:
             dummyRecords(latest);
             break;
@@ -529,6 +532,91 @@ function traceCut(args, latest, input) {
 
     recs.forEach((r, i) => { r.text = lines[i]; });
     latest.recs = recs;
+}
+
+// match[k] = index of the input character that produced output character k, or null if they can't be matched
+function alignChars(inText, outText, positional) {
+    const match = new Array(outText.length);
+    if (positional) {
+        // pure translation: tr maps one character to one character
+        if (inText.length !== outText.length) return null;
+        for (let k = 0; k < outText.length; k++) match[k] = k;
+        return match;
+    }
+    // delete / squeeze: the output is the input with characters removed, characters unchanged.
+    // Whether a character is deleted depends only on the character itself, so greedy matching is exact.
+    // For squeeze, the first character of each run is the one that is kept.
+    let j = 0;
+    for (let k = 0; k < outText.length; k++) {
+        while (j < inText.length && inText[j] !== outText[k]) j++;
+        if (j === inText.length) return null;
+        match[k] = j++;
+    }
+    return match;
+}
+
+function traceTr(args, latest, input) {
+    const parsedArgs = yargsParser(args, parserArgs.tr);
+    const sets = parsedArgs._;
+
+    if (checkVersionAndHelp(parsedArgs, latest, input, 'tr')) return;
+
+    const fallback = reason => {
+        addWarn(latest, `Warn: ${reason}, dummy results used`);
+        dummyRecords(latest);
+    };
+
+    // tr only reads stdin
+    if (!input) return fallback('tr has no previous stage to read from');
+    if (sets.length < 1 || sets.length > 2) return fallback('unexpected number of character sets');
+
+    const deleting = !!parsedArgs.d;
+    const squeezing = !!parsedArgs.s;
+    // tr SET1 SET2 translates. With -d, SET2 (if given) is only the squeeze set.
+    const translating = !deleting && sets.length === 2;
+
+    if (translating && squeezing) {
+        // translate then squeeze: output characters differ from input characters and some are removed
+        return fallback('-s with two sets translates and squeezes, so characters cannot be matched');
+    }
+
+    const inText = input.out;
+    const outText = latest.out;
+    const match = alignChars(inText, outText, translating);
+    if (!match) return fallback('output characters could not be matched to input characters');
+
+    // record index of every input character ('\n' belongs to the line it ends)
+    const lastRec = input.recs.length - 1;
+    const inRec = new Array(inText.length);
+    for (let j = 0, r = 0; j < inText.length; j++) {
+        inRec[j] = Math.min(r, lastRec);
+        if (inText[j] === '\n') r++;
+    }
+
+    const outLines = outText.split('\n');
+    let pos = 0;
+    latest.recs = outLines.map((text, i) => {
+        const isLast = i === outLines.length - 1;
+        const start = pos;
+        const end = pos + text.length + (isLast ? 0 : 1); // include the '\n' that ends this line
+        pos = end;
+
+        const seen = new Set();
+        const src = [];
+        for (let k = start; k < end; k++) {
+            for (const s of input.recs[inRec[match[k]]].src) {
+                const key = `${s.file}:${s.line}`;
+                if (!seen.has(key)) {
+                    seen.add(key);
+                    src.push({ ...s }); // copy so we never alias the previous stage
+                }
+            }
+        }
+        // empty span (the trailing '' after the final newline): use the input's last record
+        if (src.length === 0) src.push(...input.recs[lastRec].src.map(s => ({ ...s })));
+
+        return { text, src };
+    });
 }
 
 module.exports = {
