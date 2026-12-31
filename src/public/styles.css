@@ -196,7 +196,7 @@ h2 {
 #stages > div h4::before {
     content: '';
     position: absolute;
-    left: calc(-1.5rem - 8px);
+    left: calc(-1.5rem - 10.5px);
     top: 0.2em;
     width: 13px;
     height: 13px;
@@ -204,6 +204,7 @@ h2 {
     border: 3px solid var(--pipe);
     border-radius: 50%;
 }
+
 
 #stages pre {
     margin: 0;
@@ -290,4 +291,177 @@ h2 {
     margin: 0.5rem 0 0;
     font-size: 0.8125rem;
     color: var(--focus);
+}
+
+
+
+/* ---------- history sidebar ---------- */
+
+.historySidebar {
+    position: fixed;
+    top: 0;
+    left: -340px;
+    width: 320px;
+    height: 100vh;
+    padding: 1.5rem 1.25rem;
+    background: var(--surface);
+    color: var(--ink);
+    border-right: 1px solid var(--line);
+    box-shadow: 4px 0 16px rgba(0, 0, 0, 0.12);
+    z-index: 1000;
+    overflow-y: auto;
+    transition: left 0.25s ease;
+}
+
+.historySidebar.open {
+    left: 0;
+}
+
+/* Sidebar heading */
+
+.historyHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding-bottom: 1rem;
+    margin-bottom: 0.5rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.historyHeader h3 {
+    margin: 0;
+    font-size: 1.15rem;
+    font-weight: 700;
+}
+
+/* Sidebar buttons */
+
+.historySidebar button {
+    font-family: var(--font-ui);
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    padding: 0.45rem 0.7rem;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.historySidebar button:hover {
+    border-color: var(--pipe);
+}
+
+.historySidebar button:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
+}
+
+/* Clear history */
+
+#clearHistory {
+    width: 100%;
+    margin: 0.75rem 0;
+    color: var(--muted);
+    font-size: 0.8125rem;
+}
+
+#clearHistory:hover {
+    color: var(--ink);
+    border-color: var(--focus);
+}
+
+/* Individual history entries */
+
+.historyItem {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.35rem 0.5rem;
+    padding: 0.85rem 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.historyCommand {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+    font-family: var(--font-code) !important;
+    font-size: 0.8125rem;
+    background: var(--code-bg) !important;
+}
+
+.historyCommand:hover {
+    border-color: var(--pipe) !important;
+}
+
+.historyItem small {
+    grid-column: 1;
+    color: var(--muted);
+    font-size: 0.7rem;
+}
+
+.historyItem > button:last-child {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    align-self: center;
+    padding: 0.25rem 0.55rem;
+    color: var(--muted);
+    font-size: 1rem;
+}
+
+.historyItem > button:last-child:hover {
+    color: var(--focus);
+    border-color: var(--focus);
+}
+
+/* Empty history */
+
+#historyList:empty {
+    display: none;
+}
+
+#historyList {
+    font-size: 0.875rem;
+    color: var(--muted);
+}
+
+/* Mobile */
+
+@media (max-width: 400px) {
+    .historySidebar {
+        width: 85vw;
+        left: -85vw;
+    }
+
+    .historySidebar.open {
+        left: 0;
+    }
+}
+
+/* History button — top left */
+
+#historyToggle {
+    position: fixed;
+    top: 1rem;
+    left: 1.25rem;
+    z-index: 1001;
+    padding: 0.4rem 0.85rem;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--ink);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+#historyToggle:hover {
+    border-color: var(--pipe);
+}
+
+#historyToggle:focus-visible {
+    outline: 2px solid var(--focus);
+    outline-offset: 2px;
 }

@@ -2,10 +2,89 @@ const token = new URLSearchParams(location.search).get('token');
 const traceToggle = document.getElementById('traceToggle');
 let lastStages = null; // most recent stage results, so the toggle can re-render without re-running
 
-// restore saved trace preference
-try { traceToggle.checked = localStorage.getItem('showTrace') === '1'; } catch (e) {}
+// History storage
+const HISTORY_KEY = 'pipeScopeHistory';
+let history = [];
 
-// render the stage list, with or without source tracing
+try {
+    history = JSON.parse(localStorage.getItem(HISTORY_KEY)) || [];
+    if (!Array.isArray(history)) history = [];
+} catch (e) {
+    history = [];
+}
+
+// TODO known limitation of 5MB local storage, fix with local DB and save to file instead
+// fix when allowing saving and reopening files
+// Save history to localStorage
+function saveHistory() {
+    try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(history));
+    } catch (e) {
+        console.error('Unable to save execution history:', e);
+    }
+}
+
+// Render execution history
+function renderHistory() {
+    const list = document.getElementById('historyList');
+    list.innerHTML = '';
+
+    if (history.length === 0) {
+        list.textContent = 'No previous executions.';
+        return;
+    }
+
+    history.forEach((entry, index) => {
+        const item = document.createElement('div');
+        item.className = 'historyItem';
+
+        const command = document.createElement('button');
+        command.className = 'historyCommand';
+        command.textContent = entry.pipeline;
+        command.title = entry.pipeline;
+
+        const date = document.createElement('small');
+        date.textContent = new Date(entry.timestamp).toLocaleString();
+
+        command.addEventListener('click', () => {
+            lastStages = entry.stages;
+            document.getElementById('pipelineInput').value = entry.pipeline;
+            renderStages();
+        });
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.textContent = '×';
+        deleteBtn.title = 'Delete execution';
+
+        deleteBtn.addEventListener('click', () => {
+            history.splice(index, 1);
+            saveHistory();
+            renderHistory();
+        });
+
+        item.append(command, date, deleteBtn);
+        list.append(item);
+    });
+}
+
+// Add execution to history
+function addToHistory(pipeline, stages) {
+    history.unshift({
+        pipeline,
+        stages,
+        timestamp: Date.now()
+    });
+
+    saveHistory();
+    renderHistory();
+}
+
+// Restore saved trace preference
+try {
+    traceToggle.checked = localStorage.getItem('showTrace') === '1';
+} catch (e) {}
+
+// Render stages
 function renderStages() {
     const box = document.getElementById('stages');
     box.innerHTML = '';
@@ -62,39 +141,52 @@ function renderStages() {
     });
 }
 
+// Trace toggle
 traceToggle.addEventListener('change', () => {
     try { localStorage.setItem('showTrace', traceToggle.checked ? '1' : '0'); } catch (e) {}
     renderStages();
 });
 
-// run pipeline
+// Run pipeline
 document.getElementById('pipelineForm').addEventListener('submit', async (event) => {
     event.preventDefault();
-    // run pipeline on local server
-    const res = await fetch('/run', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'x-token': token },
-        body: JSON.stringify({ pipeline: document.getElementById('pipelineInput').value })
-    });
-    
-    // get response
-    const data = await res.json();
-    const box = document.getElementById('stages');
-    box.innerHTML = '';
-    lastStages = null;
-    if (data.error) { box.textContent = data.error; return; }
-    if (data.cwdError) {
-        box.textContent = data.cwdError;
-        return;
-    }
-    if (data.cwdPath) {
-        box.textContent = "Current working directory changed successfully";
-        document.getElementById("cwd").textContent = "Current working directory: " + data.cwdPath;
-        return;
-    }
+    const pipeline = document.getElementById('pipelineInput').value;
 
-    lastStages = data.stages;
-    renderStages();
+    try {
+        const res = await fetch('/run', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'x-token': token
+            },
+            body: JSON.stringify({ pipeline })
+        });
+
+        // get response
+        const data = await res.json();
+        const box = document.getElementById('stages');
+
+        box.innerHTML = '';
+        lastStages = null;
+
+        if (data.error) { box.textContent = data.error; return; }
+        if (data.cwdError) {
+            box.textContent = data.cwdError;
+            return;
+        }
+        if (data.cwdPath) {
+            box.textContent = 'Current working directory changed successfully';
+            document.getElementById('cwd').textContent = 'Current working directory: ' + data.cwdPath;
+            return;
+        }
+
+        lastStages = data.stages;
+        // Save successful execution
+        addToHistory(pipeline, data.stages);
+        renderStages();
+    } catch (err) {
+        box.textContent = 'Unable to execute pipeline: ' + err.message;
+    }
 });
 
 // fetch platform and enable/disable run button if linux/windows/other
@@ -102,26 +194,23 @@ fetch('/initial')
     .then(res => res.json())
     .then(data => {
         let text;
-        if (data.platform === "win32") {
-            text = "The current platform is Windows, PipeScope only works on Linux, WSL or MacOS. The run button has been disabled.";
+        if (data.platform === 'win32') {
+            text = 'The current platform is Windows, PipeScope only works on Linux, WSL or MacOS. The run button has been disabled.';
         } else {
-            document.getElementById("run").disabled = false;
-            if (data.platform === "linux") {
-                text = "Current platform: Linux or WSL"
-            } else if (data.platform === "darwin") {
-                text = "Current platform: MacOS or Darwin"
+            document.getElementById('run').disabled = false;
+            if (data.platform === 'linux') {
+                text = 'Current platform: Linux or WSL';
+            } else if (data.platform === 'darwin') {
+                text = 'Current platform: MacOS or Darwin';
             } else {
                 text = `The current platform is ${data.platform}, PipeScope has not been tested on this platform.`;
             }
         }
-        document.getElementById("platform").textContent = text;
-        document.getElementById("cwd").textContent = "Current working directory: " + data.workDir;
+        document.getElementById('platform').textContent = text;
+        document.getElementById('cwd').textContent = 'Current working directory: ' + data.workDir;
     })
-    .catch(err => {
-        console.log(err);
-    });
-
-// light/dark toggle
+    .catch(err => console.log(err));
+// Theme toggle
 const root = document.documentElement;
 const themeBtn = document.getElementById('themeToggle');
 const systemDark = window.matchMedia('(prefers-color-scheme: dark)');
@@ -142,3 +231,28 @@ themeBtn.addEventListener('click', () => {
 });
  
 updateThemeButton();
+
+// Sidebar controls
+const sidebar = document.getElementById('historySidebar');
+const historyToggle = document.getElementById('historyToggle');
+
+historyToggle.addEventListener('click', () => {
+    sidebar.classList.add('open');
+    historyToggle.style.display = 'none';
+});
+
+document.getElementById('closeHistory').addEventListener('click', () => {
+    sidebar.classList.remove('open');
+    historyToggle.style.display = '';
+});
+
+// Clear all history
+document.getElementById('clearHistory').addEventListener('click', () => {
+    if (!confirm('Delete all execution history?')) return;
+    history = [];
+    saveHistory();
+    renderHistory();
+});
+
+// Initial history rendering
+renderHistory();

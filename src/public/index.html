@@ -8,22 +8,35 @@
 </head>
 <body>
     <header>
+        <button id="historyToggle" type="button">History</button>
         <h2>PipeScope</h2>
         <button id="themeToggle" type="button"></button>
     </header>
-    <div>
-        <p id="platform"></p>
-        <p id="cwd"></p>
-        <p><a href="docs.html" target="_blank" rel="noopener" style="color: var(--pipe)">Supported commands</a></p>
-        <label id="traceLabel">
-            <input type="checkbox" id="traceToggle"> Show source tracing (experimental)
-        </label>
-    </div>
-    <form id="pipelineForm">
-        <input id="pipelineInput" size="50" placeholder="grep -F ERROR app.log | cut -d ' ' -f 2 | sort | uniq -c">
-        <button id="run" disabled>Run</button>
-    </form>
-    <div id="stages"></div>
+    <aside id="historySidebar" class="historySidebar">
+        <div class="historyHeader">
+            <h3>Execution History</h3>
+            <button id="closeHistory" type="button">Close</button>
+        </div>
+
+        <button id="clearHistory" type="button">Clear history</button>
+        <div id="historyList"></div>
+    </aside>
+    <main>
+        <div>
+            <p id="platform"></p>
+            <p id="cwd"></p>
+            <p><a href="docs.html" target="_blank" rel="noopener" style="color: var(--pipe)">Supported commands</a></p>
+            <label id="traceLabel">
+                <input type="checkbox" id="traceToggle">
+                Show source tracing (experimental)
+            </label>
+        </div>
+        <form id="pipelineForm">
+            <input id="pipelineInput" size="50" placeholder="grep -F ERROR app.log | cut -d ' ' -f 2 | sort | uniq -c">
+            <button id="run" disabled>Run</button>
+        </form>
+        <div id="stages"></div>
+    </main>
     <script src="script.js"></script>
 </body>
 </html>
