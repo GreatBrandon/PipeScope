@@ -24,7 +24,7 @@ const FORBIDDENARGS = {
     wc: ['--files0-from'],
     tr: [],
     ls: [],
-    find: [], // -exec and -execdir calculated separately
+    find: ['-delete', '-fprint', '-fprintf', '-fprint0', '-ok', '-okdir'], // -exec and -execdir calculated separately
     echo: [],
     od: []
 }

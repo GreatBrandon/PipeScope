@@ -96,6 +96,18 @@ function getSourceRecords(stage, results) {
         case 'tr':
             traceTr(args, latest, input);
             break;
+        case 'find':
+            traceFind(args, latest, input);
+            break;
+        case 'grep':
+            traceLinesInOrder('grep', latest);
+            break;
+        case 'sort':
+            traceLinesInOrder('sort', latest);
+            break;
+        case 'od':
+            traceLinesInOrder('od', latest);
+            break;
         default:
             dummyRecords(latest);
             break;
@@ -617,6 +629,26 @@ function traceTr(args, latest, input) {
 
         return { text, src };
     });
+}
+
+function traceFind(args, latest, input) {
+    let lastArgFile = false;
+    let consumedStdIn = false;
+    let helpOrVersion = false;
+    for (const arg of args) {
+        if (arg === '--version' || arg === '--help') {
+            helpOrVersion = true;
+            break;
+        }
+        if (!lastArgFile && arg === '-files0-from') {
+            lastArgFile = true;
+        } else {
+            if (lastArgFile && arg === '-') consumedStdIn = true;
+            lastArgFile = false;
+        }
+    }
+    if (input && (helpOrVersion || !consumedStdIn)) addWarn(latest, 'Warn: ignoring stdin');
+    traceLinesInOrder('find', latest);
 }
 
 module.exports = {

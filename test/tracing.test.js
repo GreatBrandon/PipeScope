@@ -256,3 +256,17 @@ describe('Test tr tracing', () => {
     ];
     testPipelines(pipelines);
 });
+
+describe('Test find tracing', () => {
+    const pipelines = [
+        'find --help',
+        'find --version',
+        'cat app.log | find --version',
+        'cat app.log | find --help',
+        'cat app.log | find -files0-from finddirs.txt',
+        'cat finddirs.txt | find -files0-from -',
+        'find -type f',
+        'cat app.log | find -type f'
+    ];
+    testPipelines(pipelines);
+})
