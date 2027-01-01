@@ -196,7 +196,7 @@ h2 {
 #stages > div h4::before {
     content: '';
     position: absolute;
-    left: calc(-1.5rem - 10.5px);
+    left: calc(-1.5rem - 11px);
     top: 0.2em;
     width: 13px;
     height: 13px;
@@ -204,7 +204,6 @@ h2 {
     border: 3px solid var(--pipe);
     border-radius: 50%;
 }
-
 
 #stages pre {
     margin: 0;
@@ -292,8 +291,6 @@ h2 {
     font-size: 0.8125rem;
     color: var(--focus);
 }
-
-
 
 /* ---------- history sidebar ---------- */
 
